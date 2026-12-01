@@ -1,11 +1,13 @@
 """Display wake / system-resume listener via Win32 WM_POWERBROADCAST.
 
 Fires `woke` when the monitors power back on (DPMS console display state
-off -> on, e.g. the user moves the mouse to wake idle screens) or the
-system resumes from sleep. The display tuner uses it to re-assert
-brightness/contrast, because some monitors reset their DDC luminance to
-the onboard OSD value on a power-cycle while still reporting the old
-value on `get_luminance()`.
+off -> on, e.g. the user moves the mouse to wake idle screens), when the
+system resumes from sleep, or when the display topology changes
+(WM_DISPLAYCHANGE, e.g. a second monitor powered on / attached after the
+first). The display tuner uses it to re-assert brightness/contrast,
+because some monitors reset their DDC luminance to the onboard OSD value
+on a power-cycle while still reporting the old value on `get_luminance()`,
+and a newly-attached monitor is never driven by the value-deduped tick.
 """
 import ctypes
 import logging
@@ -18,6 +20,7 @@ from PySide6.QtWidgets import QWidget
 from ...base.base_widget import BaseWidget
 
 WM_POWERBROADCAST = 0x0218
+WM_DISPLAYCHANGE = 0x007E
 PBT_APMRESUMESUSPEND = 0x0007
 PBT_APMRESUMEAUTOMATIC = 0x0012
 PBT_POWERSETTINGCHANGE = 0x8013
@@ -105,9 +108,24 @@ class DisplayWakeListener(BaseWidget):
 
     def nativeEvent(self, eventType, message):
         if eventType == b"windows_generic_MSG":
-            if self._handle_power_message(int(message)):
+            if self._is_reassert_message(int(message)):
                 self.woke.emit()
         return False, 0
+
+    def _is_reassert_message(self, msg_ptr: int) -> bool:
+        """Return True for any message that should trigger a brightness
+        re-assert: a display/system wake, or a display topology change.
+
+        WM_DISPLAYCHANGE covers a monitor powered on or attached after the
+        first — that fires no console-display off->on transition, so the
+        wake path alone would miss it and the new monitor would keep its
+        onboard OSD values forever."""
+        msg = _MSG.from_address(msg_ptr)
+        if msg.message == WM_DISPLAYCHANGE:
+            return True
+        if msg.message == WM_POWERBROADCAST:
+            return self._handle_power_message(msg_ptr)
+        return False
 
     def _handle_power_message(self, msg_ptr: int) -> bool:
         """Return True when the message represents a display/system wake we

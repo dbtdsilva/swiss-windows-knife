@@ -103,6 +103,31 @@ def test_wrong_power_setting_guid_ignored(listener):
     assert listener._handle_power_message(ctypes.addressof(msg)) is False
 
 
+def test_display_change_triggers_reassert(listener):
+    # A monitor powered on / attached after the first fires WM_DISPLAYCHANGE
+    # but no console-display off->on transition, so it must re-assert here or
+    # the newly-present monitor keeps its onboard OSD values.
+    from swiss_windows_knife.plugins.display_image_tuner.display_wake_listener import (
+        WM_DISPLAYCHANGE,
+    )
+    msg = _build_msg(wparam=0, lparam=0, message=WM_DISPLAYCHANGE)
+    assert listener._is_reassert_message(ctypes.addressof(msg)) is True
+
+
+def test_unrelated_message_is_not_reassert(listener):
+    msg = _build_msg(wparam=0, lparam=0, message=0x0001)
+    assert listener._is_reassert_message(ctypes.addressof(msg)) is False
+
+
+def test_native_event_emits_woke_on_display_change(qtbot, listener):
+    from swiss_windows_knife.plugins.display_image_tuner.display_wake_listener import (
+        WM_DISPLAYCHANGE,
+    )
+    msg = _build_msg(wparam=0, lparam=0, message=WM_DISPLAYCHANGE)
+    with qtbot.waitSignal(listener.woke, timeout=500):
+        listener.nativeEvent(b"windows_generic_MSG", ctypes.addressof(msg))
+
+
 def test_native_event_emits_woke_on_resume(qtbot, listener):
     from swiss_windows_knife.plugins.display_image_tuner.display_wake_listener import (
         PBT_APMRESUMEAUTOMATIC,
