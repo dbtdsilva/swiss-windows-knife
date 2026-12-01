@@ -15,8 +15,8 @@ Python floor is 3.12 (uses `typing.override`, `enum.StrEnum`). Runtime deps in `
 
 ## Tests / dev hooks
 
-- **Tests:** `pytest tests/` (deps under `[project.optional-dependencies].test`: `pytest`, `pytest-qt`). CI runs them with `QT_QPA_PLATFORM=offscreen` between flake8 and the cx_Freeze build.
-- **Pre-commit:** `pip install pre-commit && pre-commit install` once per clone — runs flake8 (matching CI args) on staged files before each commit. Config in `.pre-commit-config.yaml`.
+- **Tests:** `pytest tests/` (deps under `[project.optional-dependencies].test`: `pytest`, `pytest-qt`). CI runs them with `QT_QPA_PLATFORM=offscreen` between ruff and the cx_Freeze build.
+- **Pre-commit:** `pip install pre-commit && pre-commit install` once per clone — runs ruff (`ruff check --fix`) on staged files before each commit. Config in `.pre-commit-config.yaml`; ruff settings (`line-length = 127`, rule selection) live in `pyproject.toml` under `[tool.ruff]`.
 
 ## Architecture
 
